@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor de Inspecciones JSON</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .upload-section {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 30px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px dashed #667eea;
+        }
+
+        .upload-btn {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .inspection-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 5px solid #667eea;
+        }
+
+        .inspection-card h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .info-item {
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+        }
+
+        .info-item strong {
+            color: #333;
+        }
+
+        .photos-section {
+            margin-top: 20px;
+        }
+
+        .photos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .photo-item {
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .photo-item:hover {
+            transform: scale(1.05);
+        }
+
+        .photo-item img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+
+        .download-btn {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(102, 126, 234, 0.9);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .status.aprobado {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.rechazado {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal img {
+            max-width: 90%;
+            max-height: 90%;
+            border-radius: 10px;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+            color: white;
+            font-size: 40px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Visor de Inspecciones JSON</h1>
+        
+        <div class="upload-section">
+            <h3 style="margin-bottom: 15px;">Selecciona tu archivo JSON</h3>
+            <input type="file" id="fileInput" accept=".json" style="display: none;">
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                📁 Cargar Archivo JSON
+            </button>
+            <p style="margin-top: 10px; color: #666; font-size: 14px;">
+                Selecciona el archivo "inspecciones_completo_[fecha].json"
+            </p>
+        </div>
+
+        <div id="content"></div>
+    </div>
+
+    <div id="imageModal" class="modal" onclick="cerrarModal()">
+        <span class="modal-close">&times;</span>
+        <img id="modalImage" src="" alt="Foto ampliada">
+    </div>
+
+    <script>
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    mostrarInspecciones(data);
+                } catch (error) {
+                    alert('Error al leer el archivo: ' + error.message);
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        function mostrarInspecciones(inspecciones) {
+            const content = document.getElementById('content');
+            
+            if (!Array.isArray(inspecciones) || inspecciones.length === 0) {
+                content.innerHTML = '<div class="no-data"><h3>No se encontraron inspecciones en el archivo</h3></div>';
+                return;
+            }
+
+            content.innerHTML = '<h2 style="margin-bottom: 20px; color: #333;">Total de inspecciones: ' + inspecciones.length + '</h2>';
+
+            inspecciones.forEach(function(insp, index) {
+                const card = document.createElement('div');
+                card.className = 'inspection-card';
+                
+                let html = '<h3>📍 Inspección #' + (index + 1) + ' - ' + insp.ubicacion + '</h3>';
+                
+                html += '<div class="info-grid">';
+                html += '<div class="info-item"><strong>Tipo:</strong> ' + insp.tipoExtintor + '</div>';
+                html += '<div class="info-item"><strong>N° Serie:</strong> ' + insp.numeroSerie + '</div>';
+                html += '<div class="info-item"><strong>Fecha:</strong> ' + new Date(insp.fechaInspeccion).toLocaleDateString('es-DO') + '</div>';
+                html += '<div class="info-item"><strong>Inspector:</strong> ' + insp.inspector + '</div>';
+                html += '<div class="info-item"><strong>Verificaciones:</strong> ' + insp.checksAprobados + '/' + insp.totalChecks + '</div>';
+                html += '<div class="info-item"><strong>Próximo Mantenimiento:</strong> ' + new Date(insp.fechaProximoMantenimiento).toLocaleDateString('es-DO') + '</div>';
+                html += '</div>';
+
+                if (insp.observaciones) {
+                    html += '<div class="info-item" style="margin-top: 10px;"><strong>Observaciones:</strong> ' + insp.observaciones + '</div>';
+                }
+
+                html += '<span class="status ' + insp.estado + '">' + (insp.estado === 'aprobado' ? '✓ APROBADO' : '✗ REQUIERE ATENCIÓN') + '</span>';
+
+                // Fotos
+                if (insp.fotos && insp.fotos.length > 0) {
+                    html += '<div class="photos-section">';
+                    html += '<h4 style="color: #667eea; margin-top: 15px;">📸 Fotografías (' + insp.fotos.length + ')</h4>';
+                    html += '<div class="photos-grid">';
+                    
+                    insp.fotos.forEach(function(foto, fotoIndex) {
+                        html += '<div class="photo-item" onclick="ampliarImagen(\'' + foto.replace(/'/g, "\\'") + '\')">';
+                        html += '<img src="' + foto + '" alt="Foto ' + (fotoIndex + 1) + '">';
+                        html += '<button class="download-btn" onclick="event.stopPropagation(); descargarImagen(\'' + foto.replace(/'/g, "\\'") + '\', \'extintor_' + insp.numeroSerie + '_foto_' + (fotoIndex + 1) + '\')">⬇ Descargar</button>';
+                        html += '</div>';
+                    });
+                    
+                    html += '</div></div>';
+                } else {
+                    html += '<p style="margin-top: 15px; color: #999;">Sin fotografías</p>';
+                }
+
+                card.innerHTML = html;
+                content.appendChild(card);
+            });
+        }
+
+        function ampliarImagen(src) {
+            document.getElementById('modalImage').src = src;
+            document.getElementById('imageModal').classList.add('active');
+        }
+
+        function cerrarModal() {
+            document.getElementById('imageModal').classList.remove('active');
+        }
+
+        function descargarImagen(base64Data, filename) {
+            const link = document.createElement('a');
+            link.href = base64Data;
+            link.download = filename + '.jpg';
+            link.click();
+        }
+    </script>
+</body>
+</html>

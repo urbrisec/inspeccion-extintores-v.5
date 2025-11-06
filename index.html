@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inspección de Extintores</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        /* Estilos mejorados para la barra de usuario */
+        .user-bar {
+            background: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: none;
+        }
+        
+        .user-bar-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .user-info-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex: 1;
+        }
+        
+        .user-name-display {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 16px;
+        }
+        
+        .user-role-display {
+            font-size: 12px;
+            color: #666;
+            background: #f0f4ff;
+            padding: 4px 12px;
+            border-radius: 12px;
+        }
+        
+        .btn-logout {
+            padding: 10px 20px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+            transition: all 0.3s;
+        }
+        
+        .btn-logout:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(220, 53, 69, 0.3);
+        }
+        
+        @media (max-width: 600px) {
+            .user-bar-content {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .user-info-left {
+                flex-direction: column;
+                gap: 8px;
+                width: 100%;
+                text-align: center;
+            }
+            
+            .btn-logout {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <script>
+        //    <!-- VERIFICAR LOGIN AL CARGAR -->
+        // Si no hay usuario autenticado, ir a login
+        const usuarioActivo = localStorage.getItem('usuarioActivo');
+        if (!usuarioActivo && !window.location.pathname.includes('login.html')) {
+            window.location.href = 'login.html';
+        }
+    </script>
+    <!-- BARRA DE USUARIO CORREGIDA -->
+    <div class="user-bar" id="userBar">
+        <div class="user-bar-content">
+            <div class="user-info-left">
+                <span class="user-name-display">👤 <span id="userBarName"></span></span>
+                <span class="user-role-display" id="userBarRole"></span>
+            </div>
+            <button class="btn-logout" onclick="cerrarSesion()">Cerrar Sesión</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🔥 Sistema de Inspección de Extintores</h1>
+            <p>Gestión y control con alertas de mantenimiento</p>
+        </div>
+
+        <div class="content">
+            <div id="alertas"></div>
+
+            <!-- Sección de Configuración -->
+            <div class="config-section">
+                <h3>⚙️ Configuración de Empresa (Para PDFs)</h3>
+                <div class="config-grid">
+                    <div class="form-group">
+                        <label for="nombreEmpresa">Nombre de la Empresa</label>
+                        <input type="text" id="nombreEmpresa" placeholder="Ej: Seguridad Total S.A.">
+                    </div>
+                    <div class="form-group">
+                        <label for="responsable">Responsable de Seguridad</label>
+                        <input type="text" id="responsable" placeholder="Nombre del responsable">
+                    </div>
+                    <div class="form-group">
+                        <label for="logoEmpresa">Logo de la Empresa</label>
+                        <input type="file" id="logoEmpresa" accept="image/*" style="font-size: 12px;">
+                        <img id="logoPreview" class="logo-preview" style="display:none;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECCIÓN SELECCIÓN DE EMPRESA -->
+            <div class="section" style="background: #e3f2fd; border: 2px solid #2196f3;">
+                <h3 style="margin-bottom: 15px; color: #1976d2;">🏢 Seleccionar Empresa Cliente</h3>
+                
+                <div class="form-group">
+                    <label for="selectEmpresa">Empresa donde se realizará la inspección</label>
+                    <select id="selectEmpresa" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 14px;">
+                        <option value="">-- Seleccione una empresa --</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="button" class="btn-info" onclick="window.open('empresas.html', '_blank')">
+                        ➕ Gestionar Empresas
+                    </button>
+                    <button type="button" class="btn-secondary" onclick="cargarEmpresas()">
+                        🔄 Recargar Lista
+                    </button>
+                </div>
+                
+                <div id="empresaSeleccionadaInfo" style="margin-top: 15px;"></div>
+            </div>
+
+            <form id="inspectionForm">
+                <div class="form-group">
+                    <label for="ubicacion">Ubicación del Extintor</label>
+                    <input type="text" id="ubicacion" placeholder="Ej: Pasillo Principal, Oficina 201" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="tipoExtintor">Tipo de Extintor</label>
+                    <select id="tipoExtintor" required>
+                        <option value="">Seleccione un tipo</option>
+                        <option value="ABC">ABC - Polvo Químico Seco</option>
+                        <option value="CO2">CO2 - Dióxido de Carbono</option>
+                        <option value="Agua">Agua</option>
+                        <option value="Espuma">Espuma</option>
+                        <option value="K">Clase K - Cocinas</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="numeroSerie">Número de Serie</label>
+                    <input type="text" id="numeroSerie" placeholder="Número de identificación" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="fechaInspeccion">Fecha de Inspección</label>
+                    <input type="date" id="fechaInspeccion" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="proximoMantenimiento">Próximo Mantenimiento (días)</label>
+                    <input type="number" id="proximoMantenimiento" value="30" min="1" placeholder="Días hasta próximo mantenimiento">
+                    <small style="color: #666; font-size: 12px;">Se calculará automáticamente la fecha</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="inspector">Nombre del Inspector</label>
+                    <input type="text" id="inspector" placeholder="Nombre completo" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Puntos de Verificación</label>
+                    <div class="checkbox-group">
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check1" name="verificacion">
+                            <label for="check1">Presión adecuada</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check2" name="verificacion">
+                            <label for="check2">Acceso despejado</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check3" name="verificacion">
+                            <label for="check3">Señalización visible</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check4" name="verificacion">
+                            <label for="check4">Sin daños externos</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check5" name="verificacion">
+                            <label for="check5">Pasador y precinto OK</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check6" name="verificacion">
+                            <label for="check6">Manguera en buen estado</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="photo-section">
+                    <label>📸 Fotografías del Extintor</label>
+                    <input type="file" id="photoInput" class="photo-input" accept="image/*" capture="environment" multiple>
+                    <label for="photoInput" class="photo-button">Tomar/Seleccionar Fotos</label>
+                    <div id="photoPreview" class="photo-preview"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="observaciones">Observaciones</label>
+                    <textarea id="observaciones" placeholder="Detalles adicionales, defectos encontrados, etc."></textarea>
+                </div>
+
+                <div class="btn-group">
+                    <button type="submit" class="btn-primary">Guardar Inspección</button>
+                    <button type="button" class="btn-secondary" onclick="limpiarFormulario()">Limpiar</button>
+                    <button type="button" class="btn-success" onclick="exportarDatos()">Exportar CSV</button>
+                    <button type="button" class="btn-info" onclick="importarDatos()">Importar Datos</button>
+                    <button type="button" class="btn-warning" onclick="generarPDF()">📄 Generar PDF</button>
+                    <button type="button" class="btn-info" onclick="window.open('qr-extintores.html', '_blank')">🔍 Sistema QR</button>
+                    <button type="button" class="btn-success" onclick="window.open('reportes.html', '_blank')">📊 Reportes</button>
+                </div>
+            </form>
+
+            <div class="inspections-list">
+                <h2 style="margin-bottom: 20px; color: #333;">Inspecciones Registradas</h2>
+                <div id="listaInspecciones"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="imageModal" class="modal" onclick="cerrarModal()">
+        <span class="modal-close">&times;</span>
+        <img id="modalImage" src="" alt="Foto ampliada">
+    </div>
+
+    <input type="file" id="importInput" accept=".json" style="display: none;">
+
+    <!-- Librerías CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    
+    <!-- Sistema de autenticación -->
+    <script src="auth.js"></script>
+    <script>
+        // Proteger página
+        if (protegerPagina()) {
+            // Mostrar barra de usuario
+            const usuario = obtenerUsuarioActivo();
+            if (usuario) {
+                const userBar = document.getElementById('userBar');
+                if (userBar) {
+                    userBar.style.display = 'block';
+                    document.getElementById('userBarName').textContent = usuario.nombre;
+                    document.getElementById('userBarRole').textContent = usuario.rol.toUpperCase();
+                }
+            }
+        }
+    </script>
+    
+    <!-- Script principal -->
+    <script src="script.js"></script>
+</body>
+</html>
